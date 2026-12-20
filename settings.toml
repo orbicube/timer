@@ -1,4 +1,7 @@
 [timer]
+# The time value in seconds to stop the timer at
+# Usually you want this to be 0!
+stop_point = 0
 # How long to run the timer for, and how much will be added with the "add" command
 seconds = 1800
 # Whether to convert times > 60 minutes into hours
@@ -18,6 +21,20 @@ convert = true
 values = { dollar = 60.0, bit = 0.6, sub = 300.0, tier2 = 600.0, tier3 = 1500.0, prime = 180.0 }
 # If true, will look for value in second line of custom value and use it as a multiplier
 multiplier = true
+# Whether to set the timer to count down to a specific time
+use_date = false
+# Timezone to calculate countdown point for in tz database format
+# https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
+timezone = "America/New_York"
+# Time to calculate end point for in Year-Month-Day Hour:Minute:Second format
+countdown_date = "2027-01-01 00:00:00"
+# Capped value for timer in seconds, set to 0 if not needed
+cap = 0
+# Whether the cap should be cumulative
+# If true, timer can't run for more than cap value total
+cumulative = true
+# String to display in cap.txt when cumulative cap hit
+cap_reached = "no more time!!!!"
 
 [font]
  # Font name installed on the system
@@ -28,6 +45,8 @@ size = 250
 color = [255, 255, 255]
 # RGB integer array for colour to use while inactive
 inactive_color = [196, 196, 196]
+# Color to display when cumulative cap reached
+cap_color = [0, 255, 0]
 
 [alarm]
 enabled = true

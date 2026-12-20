@@ -4,6 +4,7 @@ import sys, os
 from os import path
 
 import datetime
+from zoneinfo import ZoneInfo
 
 from text_fix import ArcadeTextLayoutGroup
 
@@ -18,11 +19,12 @@ with open(path.join(w_dir, "settings.toml"), "rb") as f:
 s_window = settings["window"]
 s_timer = settings["timer"]
 
-def clean_files(extra: str = None):
+def clean_files(extras: tuple = None):
     files = ["add", "reset", "custom"]
     files.extend(s_timer["values"].keys())
-    if extra:
-        files.extend(extra)
+    if extras:
+        for e in extras:
+            files.append(e)
 
     for f in files:
         if pathlib.Path(path.join(w_dir, f)).is_file():
@@ -44,6 +46,9 @@ class Timer:
         self.digits = []
         self.active = False
 
+        self.cap = s_timer["cap"]
+        self.cap_reached = False
+
         if s_timer["resume"]:
             try:
                 with open(path.join(w_dir, "current.txt")) as f:
@@ -62,8 +67,25 @@ class Timer:
             except:
                 print("Resume failed")
                 self.seconds = seconds(float(s_timer["seconds"]))
+
+        elif s_timer["use_date"]:
+            curr_time = datetime.datetime.now(
+                tz=ZoneInfo(s_timer["timezone"]))
+
+            date_timer = datetime.datetime.fromisoformat(s_timer["countdown_date"])
+            date_timer = date_timer.replace(tzinfo=ZoneInfo(s_timer["timezone"]))
+
+            diff = date_timer - curr_time
+            if diff.total_seconds() > 0:
+                self.seconds = diff.total_seconds()
+            else:
+                self.seconds = seconds(float(s_timer["seconds"]))
+
         else:
             self.seconds = seconds(float(s_timer["seconds"]))
+
+        if self.cap and s_timer["cumulative"]:
+            self.cap -= self.seconds
 
         for i in range(0,2):
             for j in range(0,4):
@@ -119,9 +141,39 @@ class Timer:
             self.digits[i].text = str(digit_list[i])
 
             if self.active:
-                self.digits[i].color = settings["font"]["color"]
+                if self.cap_reached:
+                    self.digits[i].color = settings["font"]["cap_color"]
+                else:
+                    self.digits[i].color = settings["font"]["color"]
             else:
                 self.digits[i].color = settings["font"]["inactive_color"]
+
+
+    def add_time(self, add_seconds: int):
+
+        if self.cap_reached:
+            return
+        if self.cap:
+            if s_timer["cumulative"]:
+                if add_seconds > self.cap:
+                    self.seconds += self.cap
+                    self.cap = 0
+                    self.cap_reached = True
+                    with open(path.join(w_dir, "cap.txt"), 'w') as f:
+                        f.write(s_timer["cap_reached"])
+                else:
+                    self.seconds += add_seconds
+                    if add_seconds > 0:
+                        self.cap -= add_seconds
+
+            else:
+                if (self.seconds + add_seconds) > self.cap:
+                    self.seconds = self.cap
+                else:
+                    self.seconds += add_seconds
+        else:
+            self.seconds += add_seconds
+
 
 
 class Window(pyglet.window.Window):
@@ -144,7 +196,7 @@ class Window(pyglet.window.Window):
 
     def tick(self, dt):
         if self.timer.active:
-            if self.timer.seconds <= 0:
+            if self.timer.seconds <= s_timer["stop_point"]:
                 self.timer.active = False
                 os.remove(path.join(w_dir, "run"))
 
@@ -168,19 +220,19 @@ class Window(pyglet.window.Window):
             self.timer.active = False
 
         if pathlib.Path(path.join(w_dir, "add")).is_file():
-            self.timer.seconds += seconds(s_timer["seconds"])
+            self.timer.add_time(seconds(s_timer["seconds"]))
 
         if pathlib.Path(path.join(w_dir, "custom")).is_file():
             with open(path.join(w_dir, "custom")) as f:
                 # If file doesn't have an integer in it, just ignore it
                 try:
-                    self.timer.seconds += seconds(int(f.readline()))
+                    self.timer.add_time(seconds(int(f.readline())))
                 except:
                     pass
 
                 # Since you can remove time this way, stop it if it's under 1
-                if self.timer.seconds <= 0:
-                    self.timer.seconds = 0
+                if self.timer.seconds <= s_timer["stop_point"]:
+                    self.timer.seconds = s_timer["stop_point"]
 
         if pathlib.Path(path.join(w_dir, "reset")).is_file():
             # Create new timer with settings
@@ -206,7 +258,7 @@ class Window(pyglet.window.Window):
                         except:
                             pass
 
-                    self.timer.seconds += seconds(add_time)
+                    self.timer.add_time(seconds(add_time))
                 except:
                     pass
 
@@ -215,7 +267,7 @@ class Window(pyglet.window.Window):
 
         clean_files()
 
-clean_files(extra="run")
+clean_files(extras=("run", "cap.txt"))
 window = Window()
 
 if not s_window["transparent"]:
