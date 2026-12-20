@@ -153,6 +153,9 @@ class Timer:
 
         if self.cap_reached:
             return
+        elif s_timer["lock_when_stopped"] and not self.active:
+            return
+
         if self.cap:
             if s_timer["cumulative"]:
                 if add_seconds > self.cap:
