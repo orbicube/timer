@@ -36,7 +36,7 @@ cumulative = true
 # String to display in cap.txt when cumulative cap hit
 cap_reached = "no more time!!!!"
 # Whether time can be added when timer stopped
-lock_when_stopped = true
+lock_when_stopped = false
 
 [font]
  # Font name installed on the system
