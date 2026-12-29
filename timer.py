@@ -81,6 +81,9 @@ class Timer:
             else:
                 self.seconds = seconds(float(s_timer["seconds"]))
 
+            with open(path.join(w_dir, "run"), 'w') as f:
+                f.write("")
+
         else:
             self.seconds = seconds(float(s_timer["seconds"]))
 
@@ -177,6 +180,9 @@ class Timer:
         else:
             self.seconds += add_seconds
 
+        # Since you can remove time this way, stop it if it will go negative
+        if self.seconds <= s_timer["stop_point"]:
+            self.seconds = s_timer["stop_point"]
 
 
 class Window(pyglet.window.Window):
@@ -233,10 +239,7 @@ class Window(pyglet.window.Window):
                 except:
                     pass
 
-                # Since you can remove time this way, stop it if it's under 1
-                if self.timer.seconds <= s_timer["stop_point"]:
-                    self.timer.seconds = s_timer["stop_point"]
-
+                
         if pathlib.Path(path.join(w_dir, "reset")).is_file():
             # Create new timer with settings
             self.timer = Timer()

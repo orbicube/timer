@@ -21,7 +21,7 @@ convert = true
 values = { dollar = 60.0, bit = 0.6, sub = 300.0, tier2 = 600.0, tier3 = 1500.0, prime = 180.0 }
 # If true, will look for value in second line of custom value and use it as a multiplier
 multiplier = true
-# Whether to set the timer to count down to a specific time
+# Whether to set the timer to count down to a specific time, will automatically start the timer when launched
 use_date = false
 # Timezone to calculate countdown point for in tz database format
 # https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
