@@ -3,7 +3,7 @@
 # Usually you want this to be 0!
 stop_point = 0
 # How long to run the timer for, and how much will be added with the "add" command
-seconds = 1800
+seconds = 10
 # Whether to convert times > 60 minutes into hours
 hours = true
 # Whether to resume the timer from current.txt on launch

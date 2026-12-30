@@ -135,6 +135,7 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+pyg3env/
 
 # Spyder project settings
 .spyderproject
@@ -185,3 +186,4 @@ version.txt
 certificate.pfx
 run
 current.txt
+test.py

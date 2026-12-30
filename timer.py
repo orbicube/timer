@@ -6,8 +6,6 @@ from os import path
 import datetime
 from zoneinfo import ZoneInfo
 
-from text_fix import ArcadeTextLayoutGroup
-
 if getattr(sys, 'frozen', False):
     w_dir = pathlib.Path(sys._MEIPASS).parent
 else:
@@ -48,6 +46,8 @@ class Timer:
 
         self.cap = s_timer["cap"]
         self.cap_reached = False
+
+        self.last_seconds = 0
 
         if s_timer["resume"]:
             try:
@@ -92,16 +92,24 @@ class Timer:
 
         for i in range(0,2):
             for j in range(0,4):
-                self.digits.append(pyglet.text.Label(
+                new_label = pyglet.text.Label(
                     '0', x=300*j, y=600-(i*400), width=300,
                     font_name=settings["font"]["name"],
                     font_size=settings["font"]["size"],
                     align='center', anchor_y='center',
                     color=tuple(settings["font"]["color"]),
-                    batch=self.batch))
+                    depth_sorting=True,
+                    batch=self.batch)
+                #new_label.set_style("background_color", (0,0,0,0))
+                self.digits.append(new_label)
 
 
     def update(self):
+
+        if self.seconds == self.last_seconds:
+            return
+        else:
+            self.last_seconds = self.seconds
 
         # Cap at 9999:99:99 - it will still count above that just not show it
         if self.seconds > 35999999:
@@ -114,9 +122,10 @@ class Timer:
                 if s_timer["beats"]:
                     tdelta = f"{self.seconds/100:.2f}"
                 else:
-                    tdelta = str(datetime.timedelta(seconds=self.seconds))
-                    if "." in tdelta:
-                        tdelta = tdelta[:-7]
+                    t_hours, rem = divmod(self.seconds, 3600)
+                    t_minutes, t_seconds = divmod(rem, 60)
+                    tdelta = f"{int(t_hours):02d}:{int(t_minutes):02d}:{int(t_seconds):02d}"
+
                 f.write(tdelta)
 
         # separate seconds into each digit
@@ -146,10 +155,18 @@ class Timer:
             if self.active:
                 if self.cap_reached:
                     self.digits[i].color = settings["font"]["cap_color"]
-                else:
-                    self.digits[i].color = settings["font"]["color"]
-            else:
-                self.digits[i].color = settings["font"]["inactive_color"]
+
+
+    def deactivate(self):
+        self.active = False
+        for i in range(8):
+            self.digits[i].color = settings["font"]["inactive_color"]
+
+
+    def activate(self):
+        self.active = True
+        for i in range(8):
+            self.digits[i].color = settings["font"]["color"]
 
 
     def add_time(self, add_seconds: int):
@@ -192,8 +209,6 @@ class Window(pyglet.window.Window):
             vsync=False, caption="timer",
             style=f"{'transparent' if s_window['transparent'] else 'dialog'}")      
 
-        pyglet.text.layout.TextLayout.group_class = ArcadeTextLayoutGroup
-
         self.timer = Timer()
 
         # run tick() every second
@@ -206,11 +221,11 @@ class Window(pyglet.window.Window):
     def tick(self, dt):
         if self.timer.active:
             if self.timer.seconds <= s_timer["stop_point"]:
-                self.timer.active = False
+                self.timer.deactivate()
                 os.remove(path.join(w_dir, "run"))
 
                 if settings["alarm"]["enabled"]:
-                    alarm = pyglet.media.load(
+                    alarm = pyglet.media.load_audio(
                         path.join(w_dir, settings["alarm"]["file"]))
                     alarm.play().volume = settings["alarm"]["volume"] 
 
@@ -224,9 +239,9 @@ class Window(pyglet.window.Window):
         self.clear()
 
         if pathlib.Path(path.join(w_dir, "run")).is_file():
-            self.timer.active = True
+            self.timer.activate()
         else:
-            self.timer.active = False
+            self.timer.deactivate()
 
         if pathlib.Path(path.join(w_dir, "add")).is_file():
             self.timer.add_time(seconds(s_timer["seconds"]))
@@ -269,17 +284,18 @@ class Window(pyglet.window.Window):
                     pass
 
         self.timer.update()
-        self.timer.batch.draw()
+        with self.timer.batch.draw_with_options() as o:
+            if s_window["transparent"]:
+                o.clear_color = (0,0,0,0)
+            else:
+                o.clear_color = (s_window["bg_color"][0],
+                    s_window["bg_color"][1],
+                    s_window["bg_color"][2], 255)
+        #self.timer.batch.draw()
 
         clean_files()
 
 clean_files(extras=("run", "cap.txt"))
 window = Window()
 
-if not s_window["transparent"]:
-    pyglet.gl.glClearColor(
-        s_window["bg_color"][0],
-        s_window["bg_color"][1],
-        s_window["bg_color"][2], 1)
-
-pyglet.app.run(1/5)
+pyglet.app.run(1/60)
